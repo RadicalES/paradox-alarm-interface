@@ -988,7 +988,7 @@ class Paradox:
         """
         current_state is fully HomeAssistant compatible. Check HASS manual before making any changes.
         """
-        for _, properties in self.storage.get_container("partition").items():
+        for pid, properties in self.storage.get_container("partition").items():
             change = {}
             if any(
                 [
@@ -1016,7 +1016,7 @@ class Paradox:
             if properties.get("exit_delay"):  # Redefine if pending
                 change["current_state"] = "arming"
 
-            self.storage.update_container_object("partition", properties["key"], change)
+            self.storage.update_container_object("partition", pid, change)
 
     def _on_event(self, event: Event):
         if cfg.LOGGING_DUMP_EVENTS:

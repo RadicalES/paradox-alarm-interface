@@ -35,7 +35,9 @@ class MemoryStorage:
 
         # logger.debug('update_properties %s/%s=%s', container_name, key, change)
         element = self.get_container_object(container_name, key, create_if_missing=True)
-        object_key = element["key"]
+        # Elements are keyed by `key`, but some (e.g. partitions) can exist without a
+        # stored "key" field; backfill it from the passed key rather than KeyError.
+        object_key = element.setdefault("key", key)
 
         # Publish changes and update state
         for property_name, property_value in changes.items():

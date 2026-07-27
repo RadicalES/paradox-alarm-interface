@@ -317,6 +317,19 @@ class Panel_EVOBase(PanelBase):
         :return: True if accepted
         """
         assert 1 <= pgm_index <= parsers.MODULE_PGM_PACKET_SLOTS, "pgm_index must be between 1 and %d" % parsers.MODULE_PGM_PACKET_SLOTS
+        # DIAGNOSTIC: "bc<N>" (e.g. "bc4") routes to the unused pgm_override
+        # BROADCAST command (0xA / sub_command=4). Its command byte follows
+        # _PGMBroadcastCommandEnum (2=activate, 4=release/"activate + follow
+        # events") — the path that may honour the PGM's programmed timer.
+        # "bcm<N>" does the same with the module_type flag set.
+        if isinstance(command, str) and command.lower().startswith("bc"):
+            rest = command[2:]
+            module_type = rest.startswith("m")
+            rest = rest[1:] if module_type else rest
+            if rest.lstrip("-").isdigit():
+                return await self._send_module_pgm_broadcast(
+                    module_address, pgm_index, int(rest), module_type
+                )
         # DIAGNOSTIC: a numeric command (e.g. MQTT payload "7") is sent as a raw
         # command byte, so we can probe values not exposed as names in
         # _PGMCommandEnum. construct's Enum passes integers straight through.
@@ -338,6 +351,36 @@ class Panel_EVOBase(PanelBase):
             logger.info('Module PGM command: "%s" succeeded' % command)
         else:
             logger.info('Module PGM command: "%s" failed' % command)
+        return reply is not None
+
+    async def _send_module_pgm_broadcast(
+        self, module_address: int, pgm_index: int, command: int, module_type: bool = False
+    ) -> bool:
+        """
+        DIAGNOSTIC: send the pgm_override BROADCAST (0xA, sub_command=4) to a bus
+        module. 16 command bytes, one per PGM (index 0 = PGM 1), each following
+        _PGMBroadcastCommandEnum. Everything but the target PGM is left 0 (no_change).
+        """
+        data = bytearray(16)
+        data[pgm_index - 1] = command & 0xFF
+        args = dict(
+            po=dict(module_type=module_type, sub_command="pgm_override"),
+            bus_address=module_address,
+            data=bytes(data),
+        )
+        try:
+            reply = await self.core.send_wait(
+                parsers.BroadcastRequest, args, reply_expected=0xA, retries=2
+            )
+        except Exception:
+            logger.exception("Module PGM broadcast build/send failed")
+            return False
+
+        logger.info(
+            'Module PGM broadcast: addr=%d pgm=%d byte=%d module_type=%s -> %s',
+            module_address, pgm_index, command, module_type,
+            "reply" if reply else "no reply",
+        )
         return reply is not None
 
     async def control_doors(self, doors, command) -> bool:

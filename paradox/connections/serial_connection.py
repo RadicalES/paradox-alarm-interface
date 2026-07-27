@@ -47,7 +47,12 @@ class SerialCommunication(Connection, ConnectionHandler):
     async def connect(self) -> bool:
         logger.info(f"Connecting to serial port {self.port_path}")
 
-        if not os.access(self.port_path, mode=os.R_OK | os.W_OK):
+        # A pyserial URL (e.g. socket://host:port for serial-over-TCP, or
+        # rfc2217://) is not a filesystem path, so skip the local permission
+        # check/chmod and let serial_for_url handle it.
+        is_url = "://" in self.port_path
+
+        if not is_url and not os.access(self.port_path, mode=os.R_OK | os.W_OK):
             logger.info(f"{self.port_path} is not readable/writable. Trying to fix...")
             try:
                 os.chmod(

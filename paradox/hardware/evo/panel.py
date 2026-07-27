@@ -317,6 +317,11 @@ class Panel_EVOBase(PanelBase):
         :return: True if accepted
         """
         assert 1 <= pgm_index <= parsers.MODULE_PGM_PACKET_SLOTS, "pgm_index must be between 1 and %d" % parsers.MODULE_PGM_PACKET_SLOTS
+        # DIAGNOSTIC: a numeric command (e.g. MQTT payload "7") is sent as a raw
+        # command byte, so we can probe values not exposed as names in
+        # _PGMCommandEnum. construct's Enum passes integers straight through.
+        if isinstance(command, str) and command.lstrip("-").isdigit():
+            command = int(command)
         pgm_commands = ["release"] * parsers.MODULE_PGM_PACKET_SLOTS
         pgm_commands[pgm_index - 1] = command
 
